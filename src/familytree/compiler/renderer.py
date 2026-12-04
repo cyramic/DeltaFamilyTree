@@ -1,3 +1,4 @@
+import base64
 import textwrap
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from familytree.domain.models import Person, StoryNote, Union
 from familytree.storage.repository import TreeSnapshot
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
-
+FLAGS_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "flags"
 
 def _wrap_text(text: str | None, width: int = 38) -> list[str]:
     """Wraps narrative text into short lines so Graphviz cards stay compact."""
@@ -24,11 +25,28 @@ def _wrap_text(text: str | None, width: int = 38) -> list[str]:
     return lines
 
 
+def _inline_flag_pngs(svg_text: str, flags_dir: Path = FLAGS_DIR) -> str:
+    """Replaces local flag PNG paths in SVG output with self-contained base64 URIs."""
+    if not flags_dir.exists():
+        return svg_text
+    for png_path in flags_dir.rglob("*.png"):
+        resolved = str(png_path.resolve())
+        if resolved in svg_text:
+            b64 = base64.b64encode(png_path.read_bytes()).decode("ascii")
+            svg_text = svg_text.replace(resolved, f"data:image/png;base64,{b64}")
+    return svg_text
+
+
 class TreeCompiler:
     """Pure transformation layer: converts a TreeSnapshot into DOT, SVG, or PDF."""
 
-    def __init__(self, config: LayoutConfig | None = None) -> None:
+    def __init__(
+        self,
+        config: LayoutConfig | None = None,
+        flags_dir: Path = FLAGS_DIR,
+    ) -> None:
         self.config = config or LayoutConfig()
+        self.flags_dir = flags_dir
         self._env = Environment(
             loader=FileSystemLoader(TEMPLATES_DIR),
             # Escapes &, <, >, " so arbitrary story text never breaks DOT HTML syntax
@@ -41,9 +59,13 @@ class TreeCompiler:
 
     def build_digraph(self, snapshot: TreeSnapshot) -> graphviz.Digraph:
         """Constructs the complete Graphviz Digraph object in memory."""
+        graph_attr = dict(self.config.to_graph_attrs())
+        if self.flags_dir.exists():
+            graph_attr["imagepath"] = str(self.flags_dir.resolve())
+
         dot = graphviz.Digraph(
             name="FamilyTree",
-            graph_attr=self.config.to_graph_attrs(),
+            graph_attr=graph_attr,
             node_attr=self.config.to_default_node_attrs(),
             edge_attr=self.config.to_default_edge_attrs(),
         )
@@ -161,24 +183,34 @@ class TreeCompiler:
     def render_svg(self, snapshot: TreeSnapshot) -> str:
         """Compiles the snapshot in memory and returns an SVG string."""
         dot = self.build_digraph(snapshot)
-        return dot.pipe(format="svg").decode("utf-8")
+        try:
+            svg_text = dot.pipe(format="svg").decode("utf-8")
+            return _inline_flag_pngs(svg_text, self.flags_dir)
+        except Exception:
+            print(dot.source)
+            raise
 
     def export_files(
-        self, snapshot: TreeSnapshot, output_dir: Path = Path("output")
+            self,
+            snapshot: TreeSnapshot,
+            output_dir: Path = Path("output"),
+            stem: str = "tree",
     ) -> dict[str, Path]:
         """Writes DOT, print-ready SVG, and PDF files to disk."""
         output_dir.mkdir(parents=True, exist_ok=True)
         dot = self.build_digraph(snapshot)
 
-        dot_path = output_dir / "tree.dot"
+        dot_path = output_dir / f"{stem}.dot"
         dot_path.write_text(dot.source, encoding="utf-8")
 
-        svg_bytes = dot.pipe(format="svg")
-        svg_path = output_dir / "tree.svg"
-        svg_path.write_bytes(svg_bytes)
+        svg_text = _inline_flag_pngs(
+            dot.pipe(format="svg").decode("utf-8"), self.flags_dir
+        )
+        svg_path = output_dir / f"{stem}.svg"
+        svg_path.write_text(svg_text, encoding="utf-8")
 
         pdf_bytes = dot.pipe(format="pdf")
-        pdf_path = output_dir / "tree.pdf"
+        pdf_path = output_dir / f"{stem}.pdf"
         pdf_path.write_bytes(pdf_bytes)
 
         return {"dot": dot_path, "svg": svg_path, "pdf": pdf_path}

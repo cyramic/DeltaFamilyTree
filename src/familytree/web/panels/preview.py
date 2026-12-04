@@ -4,7 +4,7 @@ from collections.abc import Callable
 from nicegui import ui
 
 from familytree.compiler.renderer import TreeCompiler
-from familytree.storage.repository import FamilyRepository
+from familytree.storage.repository import FamilyRepository, TreeSnapshot
 
 
 class GraphvizCompileError(RuntimeError):
@@ -15,14 +15,16 @@ class PreviewPanel:
     """Self-contained UI panel for live Graphviz SVG preview, zoom, and pan."""
 
     def __init__(
-        self,
-        repo: FamilyRepository,
-        compiler: TreeCompiler,
-        on_recompile: Callable[[], None],
+            self,
+            repo: FamilyRepository,
+            compiler: TreeCompiler,
+            on_recompile: Callable[[], None],
+            snapshot_provider: Callable[[], TreeSnapshot] | None = None,
     ) -> None:
         self.repo = repo
         self.compiler = compiler
         self.on_recompile = on_recompile
+        self.snapshot_provider = snapshot_provider or self.repo.get_snapshot
 
         self.zoom_level: float = 1.0
         self.zoom_label: ui.label | None = None
@@ -79,7 +81,7 @@ class PreviewPanel:
 
     @ui.refreshable_method
     def _render_svg_preview(self) -> None:
-        snapshot = self.repo.get_snapshot()
+        snapshot = self.snapshot_provider()
         if not snapshot.people:
             with ui.column().classes("items-center justify-center p-12 text-stone-500"):
                 ui.icon("nature_people", size="xl")

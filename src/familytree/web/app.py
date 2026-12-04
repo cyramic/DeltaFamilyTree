@@ -4,8 +4,9 @@ from nicegui import native, ui
 
 from familytree.compiler.layout import LayoutConfig, PaperFormat
 from familytree.compiler.renderer import TreeCompiler
+from familytree.domain.models import Person
 from familytree.storage.database import init_db
-from familytree.storage.repository import FamilyRepository
+from familytree.storage.repository import FamilyRepository, TreeSnapshot, person_filename_stem
 from familytree.web.panels.people import PeoplePanel
 from familytree.web.panels.preview import PreviewPanel
 from familytree.web.panels.stories import StoriesPanel
@@ -32,6 +33,7 @@ class FamilyTreeApp:
 
     def build_ui(self) -> None:
         ui.colors(primary="#2E5A44", secondary="#8C7A6B", accent="#C29B40")
+        person_options = self._build_person_options()
 
         # --- Top Header Bar ---
         with ui.header().classes("items-center justify-between px-4 py-2 shadow-sm"):
@@ -55,6 +57,22 @@ class FamilyTreeApp:
                     label="Orientation",
                     on_change=self._on_orientation_change,
                 ).props("dense outlined dark").classes("w-32")
+
+                self.focus_select = (
+                    ui.select(
+                        options=person_options,
+                        value=self.selected_person_id,
+                        label="Ancestors Of",
+                        with_input=True,
+                        on_change=self._on_focus_person_change,
+                    )
+                    .props("dense outlined dark clearable use-input input-debounce='0'")
+                    .classes("w-56")
+                )
+                ui.button(
+                    icon="close",
+                    on_click=self._clear_focus_person,
+                ).props("flat dense color=white").tooltip("Clear person (show full tree)")
 
                 ui.button(
                     "Export A1/A0 Files",
@@ -105,10 +123,45 @@ class FamilyTreeApp:
                     repo=self.repo,
                     compiler=self.compiler,
                     on_recompile=self._refresh_all,
+                    snapshot_provider=lambda: self._get_active_snapshot()[0],
                 )
                 self.preview_panel.render()
 
-    # --- UI Action Helpers ---
+    # --- UI Helper and Action Helpers ---
+    def _build_person_options(self) -> dict[str, str]:
+        people = sorted(self.repo.list_people(), key=lambda p: p.full_name.lower())
+        options: dict[str, str] = {}
+        for person in people:
+            yr = f" ({person.birth_year})" if person.birth_year else ""
+            options[person.id] = f"{person.full_name}{yr}"
+        return options
+
+    def _get_active_snapshot(self) -> tuple[TreeSnapshot, Person | None]:
+        full_snapshot = self.repo.get_snapshot()
+        if not self.selected_person_id:
+            return full_snapshot, None
+
+        focus_person = next(
+            (p for p in full_snapshot.people if p.id == self.selected_person_id),
+            None,
+        )
+        if focus_person is None:
+            self.selected_person_id = None
+            return full_snapshot, None
+
+        return full_snapshot.filter_ancestors_only(focus_person.id), focus_person
+
+    def _on_focus_person_change(self, e) -> None:
+        self.selected_person_id = e.value or None
+        self.preview_panel.refresh()
+
+    def _clear_focus_person(self) -> None:
+        self.selected_person_id = None
+        if self.focus_select is not None:
+            self.focus_select.value = None
+            self.focus_select.update()
+        self.preview_panel.refresh()
+
     def _scroll_left_pane_top(self) -> None:
         print("Running _scroll_left_pane_top", flush=True)
         ui.run_javascript(f"""
@@ -132,14 +185,24 @@ class FamilyTreeApp:
         self.preview_panel.refresh()
 
     def _export_files(self) -> None:
-        snapshot = self.repo.get_snapshot()
-        paths = self.compiler.export_files(snapshot, Path("output"))
+        snapshot, focus_person = self._get_active_snapshot()
+        stem = person_filename_stem(focus_person) if focus_person else "tree"
+        paths = self.compiler.export_files(snapshot, Path("output"), stem=stem)
         ui.notify(
-            f"Exported SVG & PDF to {paths['svg'].parent.resolve()}",
+            f"Exported {paths['dot'].name}, {paths['svg'].name}, {paths['pdf'].name} "
+            f"to {paths['svg'].parent.resolve()}",
             type="positive",
         )
 
     def _refresh_all(self) -> None:
+        if self.focus_select is not None:
+            options = self._build_person_options()
+            if self.selected_person_id not in options:
+                self.selected_person_id = None
+                self.focus_select.value = None
+            self.focus_select.options = options
+            self.focus_select.update()
+
         self.people_panel.refresh()
         self.unions_panel.refresh()
         self.stories_panel.refresh()

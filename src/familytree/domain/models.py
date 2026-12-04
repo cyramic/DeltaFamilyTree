@@ -2,8 +2,7 @@ from uuid import uuid4
 
 from pydantic import model_validator
 from sqlmodel import Field, SQLModel
-
-from familytree.domain.flags import get_location_flag
+from familytree.domain.flags import get_location_flag, Flag
 
 
 def _new_id() -> str:
@@ -138,11 +137,11 @@ class Person(SQLModel, table=True):
         return f"{b} – {d}"
 
     @property
-    def birth_flag_emoji(self) -> str:
+    def birth_flag_emoji(self) -> Flag:
         return get_location_flag(self.birth_place)
 
     @property
-    def death_flag_emoji(self) -> str:
+    def death_flag_emoji(self) -> Flag:
         return get_location_flag(self.death_place)
 
 
@@ -170,7 +169,7 @@ class Union(SQLModel, table=True):
         return _format_date(self.marriage_year, self.marriage_month, self.marriage_day)
 
     @property
-    def marriage_flag_emoji(self) -> str:
+    def marriage_flag_emoji(self) -> Flag:
         return get_location_flag(self.location)
 
     @model_validator(mode="after")

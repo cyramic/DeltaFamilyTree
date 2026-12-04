@@ -1,33 +1,73 @@
+{%- macro render_flag(flag) -%}
+  {%- if flag and flag.kind == "image" -%}
+    <IMG SRC="{{ flag.value }}" SCALE="TRUE"/>
+  {%- elif flag and flag.kind == "emoji" -%}
+    {{ flag.value }}
+  {%- endif -%}
+{%- endmacro -%}
+
 <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"
        BGCOLOR="{{ theme.focus_card_bg if person.is_focus_line else theme.card_bg }}"
        COLOR="{{ theme.focus_card_border if person.is_focus_line else theme.card_border }}">
   <TR>
-    <TD ALIGN="LEFT" BORDER="1" SIDES="B" CELLPADDING="2"
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="1" SIDES="B" CELLPADDING="2"
         BGCOLOR="{{ theme.focus_header_bg if person.is_focus_line else theme.card_header_bg }}">
       <FONT POINT-SIZE="10" COLOR="{{ theme.text_primary }}">{{ person.share_code }}: <B>{{ person.full_name }}</B></FONT>
     </TD>
   </TR>
+{%- if person.birth_label -%}
+  {%- if person.birth_flag_emoji and person.birth_flag_emoji.kind == "image" -%}
   <TR>
-    <TD ALIGN="LEFT" BORDER="0" CELLPADDING="1">
-      {%- if person.birth_label -%}
-        <FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">b. {{ person.birth_flag_emoji }} {{ person.birth_label }}
-        {%- if person.birth_place -%}
-          <BR ALIGN="LEFT"/>in {{ person.birth_place }}
-        {%- endif -%}
-        </FONT>
-      {%- else -%}
-        <FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">b. ?</FONT>
-      {%- endif -%}
-    </TD>
+    <TD ALIGN="LEFT" VALIGN="MIDDLE" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">b.</FONT></TD>
+    <TD ALIGN="LEFT" VALIGN="MIDDLE" BORDER="0" CELLPADDING="0"><IMG SRC="{{ person.birth_flag_emoji.value }}"/></TD>
+    {% set nbsp = "\u00a0" %}
+    {% set pad_count = [0, 25 - (person.birth_label | length)] | max %}
+    <TD ALIGN="LEFT" VALIGN="MIDDLE" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}"> {{ person.birth_label }}{{ nbsp * pad_count }}</FONT></TD>
   </TR>
+    {%- if person.birth_place -%}
+  <TR>
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="0" CELLPADDING="0"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">in {{ person.birth_place }}</FONT></TD>
+  </TR>
+    {%- endif -%}
+  {%- else -%}
+  <TR>
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">b. {{ render_flag(person.birth_flag_emoji) }} {{ person.birth_label }}{%- if person.birth_place -%}<BR ALIGN="LEFT"/>in {{ person.birth_place }}{%- endif -%}</FONT></TD>
+  </TR>
+  {%- endif -%}
+{%- else -%}
+  <TR>
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">b. ?</FONT></TD>
+  </TR>
+{%- endif -%}
   {%- if person.bio_short -%}
   <TR>
-    <TD ALIGN="LEFT" BORDER="0" CELLPADDING="0" BGCOLOR="{{ theme.card_header_bg }}"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}"><B>Info</B>: {{ person.bio_short }}</FONT></TD>
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="0" CELLPADDING="0" BGCOLOR="{{ theme.card_header_bg }}"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}"><B>Info</B>: {{ person.bio_short }}</FONT></TD>
   </TR>
   {%- endif -%}
   {%- if person.death_label -%}
   <TR>
-    <TD ALIGN="LEFT" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">d. {{ person.death_flag_emoji }} {{ person.death_label }} (age {{ person.age_at_death_label }}){%- if person.death_place -%}<BR ALIGN="LEFT"/>in {{ person.death_place }}{%- endif -%}</FONT></TD>
+    <TD ALIGN="LEFT" BORDER="0" CELLPADDING="1" COLSPAN="3">
+      {%- if person.death_flag_emoji and person.death_flag_emoji.kind == "image" -%}
+      <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">
+        <TR>
+          <TD ALIGN="LEFT" VALIGN="MIDDLE" CELLPADDING="0"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">d.&nbsp;</FONT></TD>
+          <TD ALIGN="LEFT" VALIGN="MIDDLE" FIXEDSIZE="TRUE" WIDTH="18" HEIGHT="12" CELLPADDING="0"><IMG SRC="{{ person.death_flag_emoji.value }}" SCALE="TRUE"/></TD>
+          <TD ALIGN="LEFT" VALIGN="MIDDLE" CELLPADDING="0"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">&nbsp;{{ person.death_label }}{%- if person.age_at_death_label %} (age {{ person.age_at_death_label }}){%- endif -%}</FONT></TD>
+        </TR>
+        {%- if person.death_place -%}
+        <TR>
+          <TD COLSPAN="3" ALIGN="LEFT" CELLPADDING="0"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">in {{ person.death_place }}</FONT></TD>
+        </TR>
+        {%- endif -%}
+      </TABLE>
+      {%- else -%}
+      <FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">d. {{ render_flag(person.death_flag_emoji) }} {{ person.death_label }}{%- if person.age_at_death_label %} (age {{ person.age_at_death_label }}){%- endif -%}{%- if person.death_place -%}<BR ALIGN="LEFT"/>in {{ person.death_place }}{%- endif -%}</FONT>
+      {%- endif -%}
+    </TD>
+  </TR>
+  {%- else -%}
+  <TR>
+    <TD COLSPAN="3" ALIGN="LEFT" BORDER="0" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{{ theme.text_muted }}">d. ?</FONT></TD>
   </TR>
   {%- endif -%}
 </TABLE>

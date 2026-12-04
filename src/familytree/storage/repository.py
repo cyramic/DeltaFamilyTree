@@ -1,3 +1,5 @@
+from collections import deque
+import re
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine, delete, or_
 from sqlmodel import select
@@ -15,6 +17,58 @@ class TreeSnapshot(BaseModel):
     children: list[UnionChild] = Field(default_factory=list)
     story_notes: list[StoryNote] = Field(default_factory=list)
     union_children: list[UnionChild] = Field(default_factory=list)
+
+    def filter_ancestors_only(self, root_person_id: str) -> "TreeSnapshot":
+        """Returns a snapshot containing root_person_id and all backward ancestors."""
+        people_by_id = {p.id: p for p in self.people}
+        if root_person_id not in people_by_id:
+            return TreeSnapshot()
+
+        unions_by_id = {u.id: u for u in self.unions}
+        links_by_child: dict[str, list[UnionChild]] = {}
+        for link in self.children:
+            links_by_child.setdefault(link.child_id, []).append(link)
+
+        included_person_ids: set[str] = {root_person_id}
+        included_union_ids: set[str] = set()
+        queue: deque[str] = deque([root_person_id])
+
+        while queue:
+            current_child_id = queue.popleft()
+            for link in links_by_child.get(current_child_id, []):
+                included_union_ids.add(link.union_id)
+                parent_union = unions_by_id.get(link.union_id)
+                if not parent_union:
+                    continue
+                for parent_id in (parent_union.partner1_id, parent_union.partner2_id):
+                    if parent_id and parent_id not in included_person_ids:
+                        included_person_ids.add(parent_id)
+                        queue.append(parent_id)
+
+        filtered_children = [
+            c
+            for c in self.children
+            if c.union_id in included_union_ids and c.child_id in included_person_ids
+        ]
+        filtered_union_children = [
+            c
+            for c in self.union_children
+            if c.union_id in included_union_ids and c.child_id in included_person_ids
+        ]
+        filtered_notes = [
+            n
+            for n in self.story_notes
+            if (n.person_id and n.person_id in included_person_ids)
+               or (n.union_id and n.union_id in included_union_ids)
+        ]
+
+        return TreeSnapshot(
+            people=[p for p in self.people if p.id in included_person_ids],
+            unions=[u for u in self.unions if u.id in included_union_ids],
+            children=filtered_children,
+            story_notes=filtered_notes,
+            union_children=filtered_union_children,
+        )
 
 
 class FamilyRepository:
@@ -179,3 +233,12 @@ class FamilyRepository:
                 story_notes=notes,
                 union_children=union_children,
             )
+
+# --- Filename Stem Helper ---
+
+def person_filename_stem(person: Person) -> str:
+    """Converts a Person's name (plus short ID suffix) into a safe filename stem."""
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", person.full_name).strip("_").lower()
+    if not slug:
+        slug = "person"
+    return f"{slug}_{person.id}"
