@@ -65,8 +65,8 @@ jobs:
           GV_ARGS=()
 
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            GV_BIN="/c/Program Files/Graphviz/bin"
-            for f in "$GV_BIN"/*.exe "$GV_BIN"/*.dll; do
+            GV_WIN="$(cygpath -w "/c/Program Files/Graphviz/bin" | tr '\\' '/')"
+            for f in "$GV_WIN"/*.exe "$GV_WIN"/*.dll; do
               [ -e "$f" ] && GV_ARGS+=(--add-binary "${f};graphviz_bin")
             done
           elif [[ "${{ runner.os }}" == "macOS" ]]; then
