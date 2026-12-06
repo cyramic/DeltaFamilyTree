@@ -94,7 +94,8 @@ class PreviewPanel:
         except GraphvizCompileError:
             raise
         except (OSError, subprocess.CalledProcessError, ValueError) as exc:
-            raise GraphvizCompileError(str(exc)) from exc
+            safe_msg = repr(exc)
+            raise GraphvizCompileError(safe_msg) from exc
 
     def _adjust_zoom(self, delta: float) -> None:
         self.zoom_level = max(0.15, min(3.5, round(self.zoom_level + delta, 2)))

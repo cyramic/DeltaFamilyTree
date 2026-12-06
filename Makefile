@@ -7,19 +7,21 @@ NICEGUI_DIR := $(shell $(RUN) python -c "import nicegui, os; print(os.path.dirna
 GV_BIN ?= /usr/bin
 GV_LIB_DIR ?= /usr/lib/x86_64-linux-gnu/graphviz
 
-GV_BINS := $(wildcard $(GV_BIN)/dot $(GV_BIN)/libgvc* $(GV_BIN)/libcgraph* $(GV_BIN)/libcdt* $(GV_BIN)/libpathplan* $(GV_BIN)/libxdot* $(GV_LIB_DIR)/*.so*)
-ADD_BINARIES := $(foreach f,$(GV_BINS),--add-binary "$(f):graphviz_bin")
+GV_BIN ?= /usr/bin
+GV_LIB_DIR ?= /usr/lib/x86_64-linux-gnu/graphviz
 
 ifeq ($(OS),Windows_NT)
 	SEP := ;
-	GV_FILES := $(wildcard $(GV_BIN)/*.exe $(GV_BIN)/*.dll)
+	GV_BINS := $(wildcard $(GV_BIN)/*.exe $(GV_BIN)/*.dll)
+	GV_CONFIGS := $(wildcard $(GV_BIN)/config6 $(GV_BIN)/../lib/graphviz/config6)
 else
 	SEP := :
-	GV_FILES := $(wildcard $(GV_BIN)/dot $(GV_BIN)/libgvc* $(GV_BIN)/libgraph* $(GV_BIN)/libcdt* $(GV_BIN)/libcgraph* $(GV_BIN)/libpathplan* $(GV_BIN)/libxdot*)
+	GV_BINS := $(wildcard $(GV_BIN)/dot $(GV_BIN)/libgvc* $(GV_BIN)/libcgraph* $(GV_BIN)/libcdt* $(GV_BIN)/libpathplan* $(GV_BIN)/libxdot* $(GV_LIB_DIR)/*.so*)
+	GV_CONFIGS := $(wildcard $(GV_LIB_DIR)/config6 $(GV_BIN)/config6)
 endif
 
-EXTRA_DATAS := $(foreach f,$(GV_FILES),--add-data "$(f)$(SEP)graphviz_bin")
 ADD_BINARIES := $(foreach f,$(GV_BINS),--add-binary "$(f)$(SEP)graphviz_bin")
+ADD_DATA := $(foreach f,$(GV_CONFIGS),--add-data "$(f)$(SEP)graphviz_bin")
 
 help:
 	@echo "Available targets:"
@@ -54,5 +56,6 @@ build:
 		--add-data "$(NICEGUI_DIR):nicegui" \
 		--add-data "src/familytree/compiler/templates:familytree/compiler/templates" \
 		--add-data "src/assets:assets" \
+		$(ADD_DATA) \
 		$(ADD_BINARIES) \
 		src/familytree/web/app.py

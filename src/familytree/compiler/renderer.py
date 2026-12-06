@@ -187,7 +187,6 @@ class TreeCompiler:
             svg_text = dot.pipe(format="svg").decode("utf-8")
             return _inline_flag_pngs(svg_text, self.flags_dir)
         except Exception:
-            print(dot.source)
             raise
 
     def export_files(

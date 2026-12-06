@@ -63,10 +63,11 @@ jobs:
         run: |
           NICEGUI_DIR="$(uv run python -c "import nicegui, os; print(os.path.dirname(nicegui.__file__))")"
           GV_ARGS=()
-
+#
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             GV_WIN="$(cygpath -w "/c/Program Files/Graphviz/bin" | tr '\\' '/')"
-            for f in "$GV_WIN"/*.exe "$GV_WIN"/*.dll; do
+            "$GV_WIN/dot.exe" -c || true
+            for f in "$GV_WIN"/*.exe "$GV_WIN"/*.dll "$GV_WIN"/config*; do
               [ -e "$f" ] && GV_ARGS+=(--add-binary "${f};graphviz_bin")
             done
           elif [[ "${{ runner.os }}" == "macOS" ]]; then
