@@ -1,4 +1,8 @@
+import logging
+import tempfile
 import os
+import stat
+import sys
 from pathlib import Path
 from nicegui import native, ui
 
@@ -12,6 +16,21 @@ from familytree.web.panels.preview import PreviewPanel
 from familytree.web.panels.stories import StoriesPanel
 from familytree.web.panels.unions import UnionsPanel
 
+log_path = Path(tempfile.gettempdir()) / "delta_family_tree.log"
+
+logging.basicConfig(
+    filename=str(log_path),
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+
+if getattr(sys, "frozen", False):
+    gv_dir = Path(sys._MEIPASS) / "graphviz_bin"
+    if gv_dir.exists():
+        dot_path = gv_dir / ("dot.exe" if os.name == "nt" else "dot")
+        if dot_path.exists() and os.name != "nt":
+            dot_path.chmod(dot_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        os.environ["PATH"] = f"{gv_dir}{os.pathsep}{os.environ.get('PATH', '')}"
 
 class FamilyTreeApp:
     """Thin UI controller wiring NiceGUI forms to FamilyRepository and TreeCompiler."""

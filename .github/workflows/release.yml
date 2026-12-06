@@ -29,10 +29,27 @@ jobs:
             data_sep: ":"
 
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Graphviz (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz
+
+      - name: Install Graphviz (macOS)
+        if: runner.os == 'macOS'
+        run: brew install graphviz
+
+      - name: Install Graphviz (Windows)
+        if: runner.os == 'Windows'
+        run: choco install graphviz -y
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4
@@ -40,14 +57,36 @@ jobs:
       - name: Set up Python and dependencies
         run: uv sync --frozen
 
-      - name: Build executable with nicegui-pack
+      - name: Build executable with PyInstaller
         env:
           APP_MODE: desktop
-        run: >
-          uv run nicegui-pack --onefile --windowed
-          --name "Delta Family Tree"
-          --add-data "src/familytree/compiler/templates${{ matrix.data_sep }}familytree/compiler/templates"
-          src/familytree/web/app.py
+        run: |
+          NICEGUI_DIR="$(uv run python -c "import nicegui, os; print(os.path.dirname(nicegui.__file__))")"
+          GV_ARGS=()
+
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            GV_BIN="/c/Program Files/Graphviz/bin"
+            for f in "$GV_BIN"/*.exe "$GV_BIN"/*.dll; do
+              [ -e "$f" ] && GV_ARGS+=(--add-binary "${f};graphviz_bin")
+            done
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            GV_PREFIX="$(brew --prefix graphviz)"
+            for f in "$GV_PREFIX/bin/dot" "$GV_PREFIX/lib"/libgvc* "$GV_PREFIX/lib"/libcgraph* "$GV_PREFIX/lib"/libcdt* "$GV_PREFIX/lib"/libpathplan* "$GV_PREFIX/lib"/libxdot* "$GV_PREFIX/lib/graphviz"/*.so "$GV_PREFIX/lib/graphviz"/*.dylib; do
+              [ -e "$f" ] && GV_ARGS+=(--add-binary "${f}:graphviz_bin")
+            done
+          else
+            for f in /usr/bin/dot /usr/lib/x86_64-linux-gnu/libgvc* /usr/lib/x86_64-linux-gnu/libcgraph* /usr/lib/x86_64-linux-gnu/libcdt* /usr/lib/x86_64-linux-gnu/libpathplan* /usr/lib/x86_64-linux-gnu/libxdot* /usr/lib/x86_64-linux-gnu/graphviz/*.so*; do
+              [ -e "$f" ] && GV_ARGS+=(--add-binary "${f}:graphviz_bin")
+            done
+          fi
+
+          uv run python -m PyInstaller --onefile --windowed \
+            --name "Delta Family Tree" \
+            --add-data "${NICEGUI_DIR}${{ matrix.data_sep }}nicegui" \
+            --add-data "src/familytree/compiler/templates${{ matrix.data_sep }}familytree/compiler/templates" \
+            --add-data "src/assets${{ matrix.data_sep }}assets" \
+            "${GV_ARGS[@]}" \
+            src/familytree/web/app.py
 
       - name: Upload binary to GitHub Release
         uses: softprops/action-gh-release@v2
