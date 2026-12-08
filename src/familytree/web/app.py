@@ -27,6 +27,7 @@ logging.basicConfig(
 )
 
 if getattr(sys, "frozen", False):
+    os.environ.pop("SERVER_NAME", None)
     gv_dir = Path(sys._MEIPASS) / "graphviz_bin"
     if gv_dir.exists():
         dot_path = gv_dir / ("dot.exe" if os.name == "nt" else "dot")

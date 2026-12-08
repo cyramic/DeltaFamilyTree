@@ -52,7 +52,7 @@ clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 
 build:
-	$(RUN) python -m PyInstaller --onefile --windowed --name "Delta Family Tree" \
+	$(RUN) python -m PyInstaller --onedir --windowed --name "Delta Family Tree" \
 		--add-data "$(NICEGUI_DIR):nicegui" \
 		--add-data "src/familytree/compiler/templates:familytree/compiler/templates" \
 		--add-data "src/assets:assets" \

@@ -80,13 +80,23 @@ jobs:
             done
           fi
 
-          uv run python -m PyInstaller --onefile --windowed \
-            --name "Delta Family Tree" \
-            --add-data "${NICEGUI_DIR}${{ matrix.data_sep }}nicegui" \
-            --add-data "src/familytree/compiler/templates${{ matrix.data_sep }}familytree/compiler/templates" \
-            --add-data "src/assets${{ matrix.data_sep }}assets" \
-            "${GV_ARGS[@]}" \
-            src/familytree/web/app.py
+          uv run python -m PyInstaller --onedir --windowed \
+          --name "Delta Family Tree" \
+          --add-data "${NICEGUI_DIR}${{ matrix.data_sep }}nicegui" \
+          --add-data "src/familytree/compiler/templates${{ matrix.data_sep }}familytree/compiler/templates" \
+          --add-data "src/assets${{ matrix.data_sep }}assets" \
+          "${GV_ARGS[@]}" \
+          src/familytree/web/app.py
+
+      - name: Package release archive
+        run: |
+          cd dist
+          zip -r "../${{ matrix.artifact_name }}.zip" "Delta Family Tree"
+
+      - name: Upload release archive to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact_name }}.zip
 
       - name: Upload binary to GitHub Release
         uses: softprops/action-gh-release@v2
